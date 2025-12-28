@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI图像生成服务</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+        
+        input[type="text"],
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        input[type="text"]:focus,
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+        
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            background: white;
+            cursor: pointer;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+        
+        .loading.active {
+            display: block;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .result {
+            display: none;
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+        }
+        
+        .result.active {
+            display: block;
+        }
+        
+        .result-image {
+            width: 100%;
+            max-width: 600px;
+            margin: 20px auto;
+            display: block;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .result-info {
+            margin-top: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+        }
+        
+        .result-info h3 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .result-info p {
+            color: #666;
+            margin: 5px 0;
+            word-break: break-word;
+        }
+        
+        .error {
+            display: none;
+            padding: 15px;
+            background: #fee;
+            color: #c33;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+        
+        .error.active {
+            display: block;
+        }
+        
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .btn-secondary {
+            flex: 1;
+            padding: 10px;
+            background: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 AI图像生成</h1>
+        <p class="subtitle">输入提示词，让AI为你生成精美的图像</p>
+        
+        <form id="generateForm">
+            <div class="form-group">
+                <label for="prompt">提示词 *</label>
+                <textarea 
+                    id="prompt" 
+                    name="prompt" 
+                    placeholder="例如：一只可爱的小猫，坐在窗台上，阳光洒在身上"
+                    required
+                ></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label for="style">风格</label>
+                <select id="style" name="style">
+                    <option value="realistic">写实风格</option>
+                    <option value="anime">动漫风格</option>
+                    <option value="watercolor">水彩画</option>
+                    <option value="oil-painting">油画</option>
+                    <option value="sketch">素描</option>
+                    <option value="digital-art">数字艺术</option>
+                    <option value="3d-render">3D渲染</option>
+                    <option value="photography">摄影</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="size">尺寸</label>
+                <select id="size" name="size">
+                    <option value="1024x1024">1024x1024 (正方形)</option>
+                    <option value="1024x1792">1024x1792 (竖版)</option>
+                    <option value="1792x1024">1792x1024 (横版)</option>
+                    <option value="512x512">512x512 (小图)</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="quality">质量</label>
+                <select id="quality" name="quality">
+                    <option value="standard">标准</option>
+                    <option value="hd">高清</option>
+                </select>
+            </div>
+            
+            <button type="submit" class="btn" id="submitBtn">生成图像</button>
+        </form>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="margin-top: 10px; color: #666;">正在生成图像，请稍候...</p>
+        </div>
+        
+        <div class="error" id="error"></div>
+        
+        <div class="result" id="result">
+            <h3 style="text-align: center; margin-bottom: 20px;">生成结果</h3>
+            <img id="resultImage" class="result-image" alt="生成的图像">
+            <div class="result-info">
+                <h3>生成信息</h3>
+                <p><strong>原始提示词：</strong><span id="originalPrompt"></span></p>
+                <p><strong>优化后提示词：</strong><span id="enhancedPrompt"></span></p>
+                <p><strong>风格：</strong><span id="resultStyle"></span></p>
+                <p><strong>尺寸：</strong><span id="resultSize"></span></p>
+                <div class="btn-group">
+                    <button class="btn-secondary" onclick="downloadImage()">下载图片</button>
+                    <button class="btn-secondary" onclick="resetForm()">重新生成</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const API_BASE = '/api';
+        let currentTaskId = null;
+        let currentImageUrl = null;
+        
+        document.getElementById('generateForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const prompt = document.getElementById('prompt').value.trim();
+            const style = document.getElementById('style').value;
+            const size = document.getElementById('size').value;
+            const quality = document.getElementById('quality').value;
+            
+            if (!prompt) {
+                showError('请输入提示词');
+                return;
+            }
+            
+            // 隐藏错误和结果
+            hideError();
+            hideResult();
+            showLoading();
+            
+            try {
+                // 提交任务
+                const response = await fetch(`${API_BASE}/generate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        prompt,
+                        style,
+                        size,
+                        quality
+                    })
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.detail || '提交任务失败');
+                }
+                
+                const data = await response.json();
+                currentTaskId = data.task_id;
+                
+                // 开始轮询任务状态
+                pollTaskStatus();
+                
+            } catch (error) {
+                hideLoading();
+                showError(error.message || '发生错误，请重试');
+            }
+        });
+        
+        async function pollTaskStatus() {
+            if (!currentTaskId) return;
+            
+            try {
+                const response = await fetch(`${API_BASE}/status/${currentTaskId}`);
+                
+                if (!response.ok) {
+                    throw new Error('查询任务状态失败');
+                }
+                
+                const status = await response.json();
+                
+                if (status.status === 'completed') {
+                    // 任务完成，获取结果
+                    await getTaskResult();
+                } else if (status.status === 'failed') {
+                    hideLoading();
+                    showError(status.error || '任务执行失败');
+                } else {
+                    // 继续轮询
+                    setTimeout(pollTaskStatus, 2000);
+                }
+                
+            } catch (error) {
+                hideLoading();
+                showError(error.message || '查询状态时出错');
+            }
+        }
+        
+        async function getTaskResult() {
+            try {
+                const response = await fetch(`${API_BASE}/result/${currentTaskId}`);
+                
+                if (!response.ok) {
+                    throw new Error('获取结果失败');
+                }
+                
+                const data = await response.json();
+                
+                if (data.status === 'completed' && data.result) {
+                    const result = data.result;
+                    currentImageUrl = result.image_url;
+                    
+                    // 显示结果
+                    document.getElementById('resultImage').src = result.image_url;
+                    document.getElementById('originalPrompt').textContent = result.original_prompt || '';
+                    document.getElementById('enhancedPrompt').textContent = result.enhanced_prompt || result.original_prompt || '';
+                    document.getElementById('resultStyle').textContent = result.style || '';
+                    document.getElementById('resultSize').textContent = result.size || '';
+                    
+                    hideLoading();
+                    showResult();
+                } else {
+                    throw new Error('结果数据不完整');
+                }
+                
+            } catch (error) {
+                hideLoading();
+                showError(error.message || '获取结果时出错');
+            }
+        }
+        
+        function showLoading() {
+            document.getElementById('loading').classList.add('active');
+            document.getElementById('submitBtn').disabled = true;
+        }
+        
+        function hideLoading() {
+            document.getElementById('loading').classList.remove('active');
+            document.getElementById('submitBtn').disabled = false;
+        }
+        
+        function showError(message) {
+            const errorDiv = document.getElementById('error');
+            errorDiv.textContent = message;
+            errorDiv.classList.add('active');
+        }
+        
+        function hideError() {
+            document.getElementById('error').classList.remove('active');
+        }
+        
+        function showResult() {
+            document.getElementById('result').classList.add('active');
+        }
+        
+        function hideResult() {
+            document.getElementById('result').classList.remove('active');
+        }
+        
+        function downloadImage() {
+            if (currentImageUrl) {
+                const link = document.createElement('a');
+                link.href = currentImageUrl;
+                link.download = `generated-image-${currentTaskId}.png`;
+                link.click();
+            }
+        }
+        
+        function resetForm() {
+            document.getElementById('generateForm').reset();
+            hideResult();
+            hideError();
+            currentTaskId = null;
+            currentImageUrl = null;
+        }
+    </script>
+</body>
+</html>
+
